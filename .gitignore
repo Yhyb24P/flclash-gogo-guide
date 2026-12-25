@@ -1,0 +1,4 @@
+*.local.yaml
+*.bak
+shared_preferences.json
+database.sqlite

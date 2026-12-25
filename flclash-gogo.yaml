@@ -1,0 +1,99 @@
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: false
+find-process-mode: always
+interface-name: "你的物理网卡名"
+unified-delay: true
+tcp-concurrent: true
+keep-alive-idle: 600
+keep-alive-interval: 15
+
+sniffer:
+  enable: true
+  override-destination: true
+  sniff:
+    HTTP:
+      ports: [80, 8080-8880]
+    TLS:
+      ports: [443, 8443]
+    QUIC:
+      ports: [443, 8443]
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: redir-host
+  nameserver:
+    - 119.29.29.29
+    - 114.114.114.114
+
+tun:
+  enable: false
+
+proxies:
+  - name: "狗急-SOCKS5"
+    type: socks5
+    server: 127.0.0.1
+    port: 18080
+    udp: true
+    interface-name: "Loopback Pseudo-Interface 1"
+  - name: "狗急-HTTP"
+    type: http
+    server: 127.0.0.1
+    port: 18081
+    interface-name: "Loopback Pseudo-Interface 1"
+
+proxy-groups:
+  - name: "狗急自动容灾"
+    type: fallback
+    proxies:
+      - "狗急-SOCKS5"
+      - "狗急-HTTP"
+    url: "https://www.gstatic.com/generate_204"
+    interval: 30
+    timeout: 4000
+    lazy: false
+  - name: "节点选择"
+    type: select
+    proxies:
+      - "狗急自动容灾"
+      - "狗急-SOCKS5"
+      - "狗急-HTTP"
+      - DIRECT
+
+rules:
+  # 防回环（代理客户端与核心进程必须直连）
+  - PROCESS-NAME,FlClashCore.exe,DIRECT
+  - PROCESS-NAME,FlClash.exe,DIRECT
+  - PROCESS-NAME,core.exe,DIRECT
+  - PROCESS-NAME,GoGoJumpVPN.exe,DIRECT
+
+  # 国内开发工具与远控直连（按需增减）
+  - PROCESS-NAME,Qoder CN.exe,DIRECT
+  - PROCESS-PATH-REGEX,(?i)Qoder[ -]CN,DIRECT
+  - PROCESS-PATH-REGEX,(?i)[/\\]GameViewer[/\\],DIRECT
+
+  # 局域网与 Tailscale
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+
+  # 常用国内镜像与网易/UU远程域名
+  - DOMAIN-SUFFIX,hf-mirror.com,DIRECT
+  - DOMAIN-SUFFIX,npmmirror.com,DIRECT
+  - DOMAIN-SUFFIX,ghfast.top,DIRECT
+  - DOMAIN-SUFFIX,qoder.com.cn,DIRECT
+  - DOMAIN-SUFFIX,163.com,DIRECT
+  - DOMAIN-SUFFIX,126.net,DIRECT
+  - DOMAIN-SUFFIX,127.net,DIRECT
+  - DOMAIN-SUFFIX,netease.com,DIRECT
+
+  # 国内兜底直连，其余走代理
+  - DOMAIN-SUFFIX,cn,DIRECT
+  - GEOSITE,cn,DIRECT
+  - GEOIP,CN,DIRECT
+  - MATCH,节点选择
